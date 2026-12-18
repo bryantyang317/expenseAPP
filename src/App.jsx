@@ -29,7 +29,7 @@ const CHANGELOG = [
     "開始記錄版次（以目前功能為 1.00 基準）",
     "設定新增「📈 匯率」：下載／上傳台銀 CSV，新增專案時可按「抓臺銀」帶入現金賣出匯率",
     "設定的類別、付款方式、子項目、自訂幣別可修改名稱（✏️），並同步更新既有消費紀錄",
-    "子項目的上移、下移、修改、刪除按鈕間距與母項目一致",
+    "設定中母項目、子項目的上移、下移、修改、刪除按鈕加大間距與點擊範圍，避免誤觸",
     "設定新增「📋 版次」，顯示進版時間與修改內容"
   ] }
 ];
@@ -968,8 +968,8 @@ export default function App() {
                 <div style={{ flex: 1, fontWeight: 600, fontSize: 17 }}>{settingsType === "category" ? (catIcons[parent] || "📌") + " " : ""}{parent}</div>
                 <div style={{ fontSize: 14, color: "#8e8e93", marginRight: 8 }}>{children.length} 個子項目</div>
                 <MoveButtons onUp={e => { e.stopPropagation(); moveParent(parent, -1); }} onDown={e => { e.stopPropagation(); moveParent(parent, 1); }} disableUp={parentIdx === 0} disableDown={parentIdx === parentEntries.length - 1} />
-                <button onClick={e => { e.stopPropagation(); renameParent(parent); }} style={{ background: "none", border: "none", fontSize: 18, cursor: "pointer", padding: "0 4px" }}>✏️</button>
-                <button onClick={e => { e.stopPropagation(); deleteParent(parent); }} style={{ background: "none", border: "none", color: "#ff3b30", fontSize: 20, cursor: "pointer", padding: "0 4px" }}>🗑</button>
+                <button onClick={e => { e.stopPropagation(); renameParent(parent); }} style={{ background: "none", border: "none", fontSize: 18, cursor: "pointer", padding: "8px 11px" }}>✏️</button>
+                <button onClick={e => { e.stopPropagation(); deleteParent(parent); }} style={{ background: "none", border: "none", color: "#ff3b30", fontSize: 20, cursor: "pointer", padding: "8px 11px" }}>🗑</button>
                 <div style={{ fontSize: 14, color: "#8e8e93", marginLeft: 4 }}>{expandedParent === parent ? "▲" : "▼"}</div>
               </div>
               {expandedParent === parent && <div style={{ borderTop: "1px solid #f0f0f5", padding: "12px 16px" }}>
@@ -978,8 +978,8 @@ export default function App() {
                   <div key={idx} style={{ display: "flex", alignItems: "center", padding: "8px 0", borderBottom: "1px solid #f5f5f7" }}>
                     <div style={{ flex: 1, fontSize: 16 }}>{child}</div>
                     <MoveButtons onUp={() => moveChild(parent, idx, -1)} onDown={() => moveChild(parent, idx, 1)} disableUp={idx === 0} disableDown={idx === children.length - 1} />
-                    <button onClick={() => renameChild(parent, idx)} style={{ background: "none", border: "none", fontSize: 18, cursor: "pointer", padding: "0 4px" }}>✏️</button>
-                    <button onClick={() => deleteChild(parent, idx)} style={{ background: "none", border: "none", color: "#ff3b30", fontSize: 20, cursor: "pointer", padding: "0 4px" }}>✕</button>
+                    <button onClick={() => renameChild(parent, idx)} style={{ background: "none", border: "none", fontSize: 18, cursor: "pointer", padding: "8px 11px" }}>✏️</button>
+                    <button onClick={() => deleteChild(parent, idx)} style={{ background: "none", border: "none", color: "#ff3b30", fontSize: 20, cursor: "pointer", padding: "8px 11px" }}>✕</button>
                   </div>
                 ))}
                 <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
@@ -1001,8 +1001,8 @@ export default function App() {
                 <div style={{ flex: 1, fontWeight: 600, fontSize: 17 }}>{currency.label}</div>
                 <div style={{ fontSize: 14, color: "#8e8e93", marginRight: 8 }}>{isBuiltin ? "內建" : "自訂"}</div>
                 <MoveButtons onUp={() => moveCurrency(currency.code, -1)} onDown={() => moveCurrency(currency.code, 1)} disableUp={idx === 0} disableDown={idx === currencyOptions.length - 1} />
-                {!isBuiltin && <button onClick={() => renameCurrency(currency.code)} style={{ background: "none", border: "none", fontSize: 18, cursor: "pointer", padding: "0 4px" }}>✏️</button>}
-                {!isBuiltin && <button onClick={() => deleteCurrency(currency.code)} style={{ background: "none", border: "none", color: "#ff3b30", fontSize: 20, cursor: "pointer", padding: "0 4px" }}>🗑</button>}
+                {!isBuiltin && <button onClick={() => renameCurrency(currency.code)} style={{ background: "none", border: "none", fontSize: 18, cursor: "pointer", padding: "8px 11px" }}>✏️</button>}
+                {!isBuiltin && <button onClick={() => deleteCurrency(currency.code)} style={{ background: "none", border: "none", color: "#ff3b30", fontSize: 20, cursor: "pointer", padding: "8px 11px" }}>🗑</button>}
               </div>;
             })}
           </>}
@@ -1335,8 +1335,8 @@ function IconSelect({ value, onChange }) {
   </select>;
 }
 function MoveButtons({ onUp, onDown, disableUp, disableDown, compact = false }) {
-  const style = { background: "none", border: "none", color: "#007aff", fontSize: compact ? 16 : 18, cursor: "pointer", padding: compact ? "0 3px" : "0 4px" };
-  return <div style={{ display: "flex", marginRight: compact ? 2 : 4 }}>
+  const style = { background: "none", border: "none", color: "#007aff", fontSize: compact ? 16 : 18, cursor: "pointer", padding: "8px 11px" };
+  return <div style={{ display: "flex", marginRight: 6 }}>
     <button aria-label="上移" title="上移" onClick={onUp} disabled={disableUp} style={{ ...style, opacity: disableUp ? 0.25 : 1 }}>↑</button>
     <button aria-label="下移" title="下移" onClick={onDown} disabled={disableDown} style={{ ...style, opacity: disableDown ? 0.25 : 1 }}>↓</button>
   </div>;
