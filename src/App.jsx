@@ -22,6 +22,18 @@ const DEFAULT_CAT_ICONS = { "餐飲": "🍜", "交通": "🚌", "住宿": "🏨"
 const CATEGORY_ICON_OPTIONS = ["📌", "🍜", "☕", "🍱", "🚌", "🚕", "🏨", "🏠", "🛍️", "🛒", "🎭", "🎬", "🎮", "💊", "🏥", "🧴", "🧹", "✈️", "🎒", "🏋️", "📚", "💼", "🎁", "💡", "📱", "🐾"];
 const WEEKDAYS = ["日", "一", "二", "三", "四", "五", "六"];
 const CASH_CURRENCIES = ["台幣TWD", "日圓JPY", "美金USD", "歐元EUR", "人民幣CNY", "韓元KRW"];
+// ── 版次紀錄：每次修改在最前面新增一筆，並更新 APP_VERSION ──
+const APP_VERSION = "1.00";
+const CHANGELOG = [
+  { version: "1.00", date: "2026-12-18 08:45", changes: [
+    "開始記錄版次（以目前功能為 1.00 基準）",
+    "設定新增「📈 匯率」：下載／上傳台銀 CSV，新增專案時可按「抓臺銀」帶入現金賣出匯率",
+    "設定的類別、付款方式、子項目、自訂幣別可修改名稱（✏️），並同步更新既有消費紀錄",
+    "子項目的上移、下移、修改、刪除按鈕間距與母項目一致",
+    "設定新增「📋 版次」，顯示進版時間與修改內容"
+  ] }
+];
+
 const CURRENCY_OPTIONS = CASH_CURRENCIES.map(label => ({ label, code: label.slice(-3) }));
 const CURRENCY_LABELS = new Set(CASH_CURRENCIES);
 const BUILTIN_CURRENCY_CODES = new Set(CURRENCY_OPTIONS.map(c => c.code));
@@ -518,6 +530,48 @@ export default function App() {
     if (!window.confirm(`確定要刪除「${child}」嗎？`)) return;
     const m = { ...getMap() }; m[parent] = m[parent].filter((_, i) => i !== idx); await setMap(m); showToast("已刪除");
   };
+  const renameParent = async key => {
+    const input = window.prompt("修改名稱", key);
+    if (input === null) return;
+    const name = input.trim();
+    if (!name || name === key) return;
+    const map = getMap();
+    if (map[name]) return showToast("此名稱已存在");
+    await setMap(Object.fromEntries(Object.entries(map).map(([k, v]) => [k === key ? name : k, v])));
+    const field = settingsType === "category" ? "category" : "payment";
+    if (settingsType === "category") {
+      const icons = { ...catIcons };
+      if (key in icons) { icons[name] = icons[key]; delete icons[key]; }
+      await saveCatIcons(icons);
+    }
+    if (expenses.some(e => e[field] === key)) await saveExpenses(expenses.map(e => e[field] === key ? { ...e, [field]: name } : e));
+    if (expandedParent === key) setExpandedParent(name);
+    showToast("✅ 已修改，並同步更新既有消費紀錄");
+  };
+  const renameChild = async (parent, idx) => {
+    const old = getMap()[parent]?.[idx] || "";
+    const input = window.prompt("修改子項目名稱", old);
+    if (input === null) return;
+    const name = input.trim();
+    if (!name || name === old) return;
+    if ((getMap()[parent] || []).includes(name)) return showToast("此名稱已存在");
+    const m = { ...getMap() }; m[parent] = m[parent].map((c, i) => i === idx ? name : c); await setMap(m);
+    const pf = settingsType === "category" ? "category" : "payment";
+    const cf = settingsType === "category" ? "subcategory" : "subpayment";
+    if (expenses.some(e => e[pf] === parent && e[cf] === old)) await saveExpenses(expenses.map(e => e[pf] === parent && e[cf] === old ? { ...e, [cf]: name } : e));
+    showToast("✅ 已修改，並同步更新既有消費紀錄");
+  };
+  const renameCurrency = async code => {
+    const currency = customCurrencies.find(c => c.code === code);
+    if (!currency) return;
+    const oldName = currency.label.endsWith(code) ? currency.label.slice(0, -code.length) : currency.label;
+    const input = window.prompt(`修改幣別名稱（代碼 ${code} 不可更改）`, oldName);
+    if (input === null) return;
+    const name = input.trim();
+    if (!name || name === oldName) return;
+    await saveCustomCurrencies(customCurrencies.map(c => c.code === code ? { ...c, label: `${name}${code}` } : c));
+    showToast("✅ 已修改幣別名稱");
+  };
   const moveParent = async (key, direction) => {
     const entries = Object.entries(getMap()); const idx = entries.findIndex(([name]) => name === key); const nextIdx = idx + direction;
     if (idx < 0 || nextIdx < 0 || nextIdx >= entries.length) return;
@@ -899,11 +953,11 @@ export default function App() {
           <div style={{ fontSize: 18, fontWeight: 600, marginBottom: 14 }}>項目設定</div>
           {/* ── 修改：加入「📈 匯率」tab ── */}
           <div style={{ display: "flex", background: "#e5e5ea", borderRadius: 10, padding: 3, marginBottom: 18 }}>
-            {[["category", "🍜 類別"], ["payment", "💳 付款"], ["currency", "💱 幣別"], ["rates", "📈 匯率"]].map(([k, l]) => (
+            {[["category", "🍜 類別"], ["payment", "💳 付款"], ["currency", "💱 幣別"], ["rates", "📈 匯率"], ["version", "📋 版次"]].map(([k, l]) => (
               <button key={k} onClick={() => { setSettingsType(k); setExpandedParent(null); setNewParentIcon("📌"); }} style={{ flex: 1, padding: "8px 0", border: "none", borderRadius: 8, fontSize: 13, fontWeight: 600, background: settingsType === k ? "#fff" : "transparent", color: settingsType === k ? "#1c1c1e" : "#8e8e93", cursor: "pointer", boxShadow: settingsType === k ? "0 1px 4px rgba(0,0,0,.1)" : "none" }}>{l}</button>
             ))}
           </div>
-          {settingsType !== "currency" && settingsType !== "rates" && <><div style={{ display: "flex", gap: 8, marginBottom: 14 }}>
+          {settingsType !== "currency" && settingsType !== "rates" && settingsType !== "version" && <><div style={{ display: "flex", gap: 8, marginBottom: 14 }}>
             {settingsType === "category" && <IconSelect value={newParentIcon} onChange={setNewParentIcon} />}
             <input value={newParent} onChange={e => setNewParent(e.target.value)} placeholder={settingsType === "category" ? "新增類別（如：健身）" : "新增付款方式（如：數位帳戶）"} style={{ flex: 1, padding: "10px 12px", borderRadius: 10, border: "1px solid #e5e5ea", fontSize: 16, outline: "none" }} onKeyDown={e => e.key === "Enter" && addParent()} />
             <button onClick={addParent} style={{ padding: "10px 14px", background: "#007aff", color: "#fff", border: "none", borderRadius: 10, fontSize: 22, cursor: "pointer" }}>＋</button>
@@ -914,6 +968,7 @@ export default function App() {
                 <div style={{ flex: 1, fontWeight: 600, fontSize: 17 }}>{settingsType === "category" ? (catIcons[parent] || "📌") + " " : ""}{parent}</div>
                 <div style={{ fontSize: 14, color: "#8e8e93", marginRight: 8 }}>{children.length} 個子項目</div>
                 <MoveButtons onUp={e => { e.stopPropagation(); moveParent(parent, -1); }} onDown={e => { e.stopPropagation(); moveParent(parent, 1); }} disableUp={parentIdx === 0} disableDown={parentIdx === parentEntries.length - 1} />
+                <button onClick={e => { e.stopPropagation(); renameParent(parent); }} style={{ background: "none", border: "none", fontSize: 18, cursor: "pointer", padding: "0 4px" }}>✏️</button>
                 <button onClick={e => { e.stopPropagation(); deleteParent(parent); }} style={{ background: "none", border: "none", color: "#ff3b30", fontSize: 20, cursor: "pointer", padding: "0 4px" }}>🗑</button>
                 <div style={{ fontSize: 14, color: "#8e8e93", marginLeft: 4 }}>{expandedParent === parent ? "▲" : "▼"}</div>
               </div>
@@ -922,8 +977,9 @@ export default function App() {
                 {children.map((child, idx) => (
                   <div key={idx} style={{ display: "flex", alignItems: "center", padding: "8px 0", borderBottom: "1px solid #f5f5f7" }}>
                     <div style={{ flex: 1, fontSize: 16 }}>{child}</div>
-                    <MoveButtons onUp={() => moveChild(parent, idx, -1)} onDown={() => moveChild(parent, idx, 1)} disableUp={idx === 0} disableDown={idx === children.length - 1} compact />
-                    <button onClick={() => deleteChild(parent, idx)} style={{ background: "none", border: "none", color: "#ff3b30", fontSize: 18, cursor: "pointer" }}>✕</button>
+                    <MoveButtons onUp={() => moveChild(parent, idx, -1)} onDown={() => moveChild(parent, idx, 1)} disableUp={idx === 0} disableDown={idx === children.length - 1} />
+                    <button onClick={() => renameChild(parent, idx)} style={{ background: "none", border: "none", fontSize: 18, cursor: "pointer", padding: "0 4px" }}>✏️</button>
+                    <button onClick={() => deleteChild(parent, idx)} style={{ background: "none", border: "none", color: "#ff3b30", fontSize: 20, cursor: "pointer", padding: "0 4px" }}>✕</button>
                   </div>
                 ))}
                 <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
@@ -945,10 +1001,12 @@ export default function App() {
                 <div style={{ flex: 1, fontWeight: 600, fontSize: 17 }}>{currency.label}</div>
                 <div style={{ fontSize: 14, color: "#8e8e93", marginRight: 8 }}>{isBuiltin ? "內建" : "自訂"}</div>
                 <MoveButtons onUp={() => moveCurrency(currency.code, -1)} onDown={() => moveCurrency(currency.code, 1)} disableUp={idx === 0} disableDown={idx === currencyOptions.length - 1} />
+                {!isBuiltin && <button onClick={() => renameCurrency(currency.code)} style={{ background: "none", border: "none", fontSize: 18, cursor: "pointer", padding: "0 4px" }}>✏️</button>}
                 {!isBuiltin && <button onClick={() => deleteCurrency(currency.code)} style={{ background: "none", border: "none", color: "#ff3b30", fontSize: 20, cursor: "pointer", padding: "0 4px" }}>🗑</button>}
               </div>;
             })}
           </>}
+          {settingsType === "version" && <VersionPanel />}
           {/* ── 新增：匯率面板 ── */}
           {settingsType === "rates" && <RatesPanel botRates={botRates} onLoad={async rates => { await saveBotRates(rates); showToast(`✅ 已載入 ${Object.keys(rates).filter(k => k !== "__updatedAt__").length} 種幣別匯率`); }} />}
         </div>}
@@ -1035,6 +1093,20 @@ export default function App() {
 const selStyle = { width: "100%", padding: "10px 12px", borderRadius: 10, border: "1px solid #e5e5ea", fontSize: 16, background: "#fff", boxSizing: "border-box", outline: "none" };
 
 // ── 新增元件：RatesPanel ──────────────────────────────────────────
+function VersionPanel() {
+  return <div>
+    <div style={{ background: "#fff", borderRadius: 14, padding: "14px 16px", marginBottom: 12, boxShadow: "0 1px 4px rgba(0,0,0,.06)", fontSize: 17, fontWeight: 700 }}>目前版次：{APP_VERSION}</div>
+    {CHANGELOG.map(item => (
+      <div key={item.version} style={{ background: "#fff", borderRadius: 14, padding: "14px 16px", marginBottom: 10, boxShadow: "0 1px 4px rgba(0,0,0,.06)" }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: 8 }}>
+          <div style={{ fontWeight: 700, fontSize: 17 }}>v{item.version}</div>
+          <div style={{ fontSize: 13, color: "#8e8e93" }}>{item.date}</div>
+        </div>
+        {item.changes.map((c, i) => <div key={i} style={{ fontSize: 14, color: "#333", lineHeight: 1.7, paddingLeft: 12, textIndent: -12 }}>• {c}</div>)}
+      </div>
+    ))}
+  </div>;
+}
 function RatesPanel({ botRates, onLoad }) {
   const [parsing, setParsing] = useState(false);
   const [error, setError] = useState("");
